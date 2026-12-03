@@ -17,7 +17,7 @@ for category in BLOG_CATEGORIES:
  BLOG_LASTMOD['/blog/category/'+category['slug']+'/']=max(post['publishedAt'] for post in BLOG_POSTS if post['category']==category['slug'])
 
 def blog_date(value):
- return date.fromisoformat(value).strftime('%-d %B %Y')
+ day=date.fromisoformat(value);return str(day.day)+day.strftime(' %B %Y')
 
 def blog_figure(key,caption='',eager=False):
  image=BLOG_IMAGES[key]
@@ -54,7 +54,7 @@ for post in BLOG_POSTS:
    opening,deep=text.split('\n### ',1)
    content+=BLOG_MARKDOWN.render(opening)+blog_figure(post['images'][i])+ '<div class="blog-depth">'+re.sub(r'<table>(.*?)</table>',r'<div class="blog-table" role="region" aria-label="Packaging decision comparison" tabindex="0"><table>\1</table></div>',BLOG_MARKDOWN.render('### '+deep),flags=re.S)+'</div>'
   content+='</section>'
- content=content.replace('<th>','<th scope="col">')
+ content=re.sub(r'<th(?![^>]*scope=)( [^>]*)?>',lambda m:'<th scope="col"'+(m[1] or '')+'>',content)
  content+='<aside class="blog-sources" aria-label="Sources and notes"><h2>Sources &amp; notes</h2><ol>'+''.join('<li id="note-'+n+'">'+BLOG_MARKDOWN.render(note)+'<a href="#ref-'+n+'" aria-label="Back to source '+n+' in the article">↩</a></li>' for n,note in notes)+'</ol></aside>'
  hero=post['hero']
  trail='<a href="/">Home</a> / <a href="/guides/">Resources</a> / <a href="/blog/category/'+category['slug']+'/">'+category['name']+'</a>'
@@ -62,7 +62,7 @@ for post in BLOG_POSTS:
  sidebar='<aside class="blog-sidebar"><nav aria-label="In this article"><p class="eyebrow">In this article</p><ol>'+''.join('<li><a href="#'+a+'">'+esc(h)+'</a></li>' for a,h in toc)+'</ol></nav><a class="textlink" href="/blog/category/'+category['slug']+'/">More in '+category['name']+' ↗</a></aside>'
  body=head+'<div class="wrap blog-layout"><article class="blog-article">'+blog_figure(hero,eager=True)+content+'</article>'+sidebar+'</div>'
  siblings=[p for p in BLOG_POSTS if p['category']==post['category'] and p!=post]
- body+='<section class="section wrap"><h2>Continue with a related question</h2>'+blog_cards(siblings)+'</section>'+cta()
+ body+=blog_topic_links(post['category'])+'<section class="section wrap"><h2>Continue with a related question</h2>'+blog_cards(siblings)+'</section>'+cta()
  schema={'@type':'Article','@id':ORIGIN+post['path']+'#article','headline':post['title'],'description':post['description'],'datePublished':post['publishedAt'],'dateModified':post['publishedAt'],'author':{'@type':'Organization','name':post['author'],'url':ORIGIN+'/editorial-policy/'},'publisher':{'@id':ORIGIN+'/#brand'},'articleSection':category['name'],'inLanguage':'en','wordCount':len(post['markdown'].split()),'isPartOf':{'@id':ORIGIN+'/blog/#blog'}}
  write(post['path'],post['title']+' | PackHubGlobe',post['description'],body,[schema],breadcrumb=[('/guides/','Resources'),('/blog/category/'+category['slug']+'/',category['name']),(post['path'],post['title'])])
 

@@ -26,6 +26,8 @@ GUIDES=[
  ('stand-up-vs-flat-bottom-pouches','Pouch guide','Stand-up vs flat-bottom pouches: what should you compare?','Use filling, shelf presentation and protection needs to guide format choice.', [('Compare the format before choosing a finish','A stand-up pouch uses a bottom gusset to support the filled pack. A flat-bottom pouch has a defined base and side panels. Their suitability depends on filled-product behavior, target dimensions, closure and packing operations.'),('Material structure is a separate decision','Pouch shape does not specify oxygen or moisture barrier. State the product, expected shelf life, storage environment, distribution conditions and filling process so a material direction can be reviewed.'),('Confirm weight and dimensions with a filled sample','The same stated fill weight can occupy different volumes for whole beans, powder or pet treats. Compare physical fit, zipper clearance and seal area using the intended product. A stock bag may help screen shape but does not validate a final printed laminate.'),('Document the agreed specification','Record size convention, material layers, thickness, printing, zipper or valve, test needs and quantity per design. Any food-contact, recyclability or shelf-life claim needs evidence relevant to the selected structure and intended use.')])
 ]
 PAGES=[]
+# Near-duplicate catalog variants declare their representative style page and stay out of the sitemap.
+CANONICAL_OVERRIDE={}
 FAMILY_IMAGES=['1601117588263','11000015570855','1600760609578','1601254940568','1600278039093','1600976392997']
 FAMILY_IMAGE_INFO={p['id']:p for p in json.loads((ROOT/'content/alibaba-catalog/images.json').read_text())}
 def art(i):
@@ -34,7 +36,8 @@ def art(i):
 def button(text,url,style=''):return f'<a class="button {style}" href="{esc(url,quote=True)}">{text}</a>'
 def qurl(product):
  from urllib.parse import quote
- return '/request-quote/?product='+quote(product)
+ # Enquiry context travels in the fragment so each product does not create a crawlable URL variant.
+ return '/request-quote/#product='+quote(product)
 def cards():
  return '<div class="productgrid">'+''.join(f'<a class="productcard" href="/products/{c["slug"]}/">{art(c["art"])}<div class="productinfo"><h2>{c["name"]}</h2><p>{c["summary"]}</p><span class="cardlink">View products</span></div></a>' for c in CATEGORIES)+'</div>'
 def guides():return '<div class="resourcegrid">'+''.join(f'<article class="guidecard"><span class="eyebrow">{g[1]}</span><h3><a href="/guides/{g[0]}/">{g[2]}</a></h3><p>{g[3]}</p><a class="textlink" href="/guides/{g[0]}/">Read the guide ↗</a></article>' for g in GUIDES)+'</div>'
@@ -90,7 +93,7 @@ def write(path,title,description,body,extra=None,lang='en',breadcrumb=None):
  if path in guide_links:
   body+='<section class="section wrap"><h2>Make your next packaging decision</h2><div class="related-links">'+''.join('<a href="/guides/'+slug+'/">'+label+'</a>' for slug,label in guide_links[path])+'</div></section>'
  body=re.sub(r'<img\b[^>]*>',responsive_image,body)
- body=re.sub(r'(href="/request-quote/\?product=[^"]*)"',lambda m:m[1]+'&amp;source='+quote(path,safe='')+'"',body)
+ body=re.sub(r'(href="/request-quote/#product=[^"]*)"',lambda m:m[1]+'&amp;source='+quote(path,safe='')+'"',body)
  product_page=path.startswith('/products/') and len(path.strip('/').split('/'))==3 or any(item.get('@type')=='Product' for item in (extra or []))
  if path=='/':
   body=body.replace('<section class="section wrap"><div class="sectionhead"><div><span class="eyebrow">Customization</span>',home_fast_quote()+'<section class="section wrap"><div class="sectionhead"><div><span class="eyebrow">Customization</span>')
@@ -98,7 +101,7 @@ def write(path,title,description,body,extra=None,lang='en',breadcrumb=None):
  if path=='/request-quote/':body=body.replace('<div class="actions"><button class="button" type="submit">',draft_controls()+'<div class="actions"><button class="button" type="submit">')
  if product_page:
   body+=product_quote_drawer(body,path,extra)
-  quote_link=re.search(r'href="(/request-quote/\?product=[^"]+)"',body)
+  quote_link=re.search(r'href="(/request-quote/#product=[^"]+)"',body)
   if quote_link:body+='<div class="ux-mobile-quote">'+button('Request a Quote',quote_link[1].replace('&amp;','&'))+'</div>'
  file=OUT/path.strip('/')/'index.html' if path!='/' else OUT/'index.html';file.parent.mkdir(parents=True,exist_ok=True)
  primary=next((item for kind in ['Product','Article','Service','ItemList'] for item in (extra or []) if item.get('@type')==kind),None)
@@ -128,7 +131,7 @@ def write(path,title,description,body,extra=None,lang='en',breadcrumb=None):
  share_alt=share_image[2] if share_image else 'Illustrative custom packaging design collection'
  if primary and primary['@type']=='Article':primary['image']=share_url;primary['description']=description
 
- html='<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description,quote=True)+'"><meta name="robots" content="index,follow"><link rel="canonical" href="'+ORIGIN+path+'"><meta property="og:title" content="'+esc(title,quote=True)+'"><meta property="og:description" content="'+esc(description,quote=True)+'"><meta property="og:type" content="'+('article' if any(item.get('@type')=='Article' for item in (extra or [])) else 'website')+'"><meta property="og:url" content="'+ORIGIN+path+'"><meta property="og:image" content="'+share_url+'"><meta property="og:image:alt" content="'+share_alt+'"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+esc(title,quote=True)+'"><meta name="twitter:description" content="'+esc(description,quote=True)+'"><meta name="twitter:image" content="'+share_url+'"><meta name="twitter:image:alt" content="'+share_alt+'"><meta name="theme-color" content="#111315"><link rel="icon" href="/assets/favicon.svg?v=20261030-detail-review" type="image/svg+xml"><link rel="stylesheet" href="'+SITE_CSS+'">'+('<link rel="stylesheet" href="'+BLOG_CSS+'">' if path=='/guides/' or path.startswith('/blog/') else '')+'<script src="'+SITE_JS+'" defer></script>'+'<script type="application/ld+json">'+json.dumps({'@context':'https://schema.org','@graph':schema},ensure_ascii=False).replace('</',r'<\/')+'</script></head><body'+(' class="has-product-quote"' if product_page else '')+'>'+header(path)+'<main id="main" tabindex="-1">'+body+'</main>'+footer()+'</body></html>'
+ html='<!doctype html><html lang="'+lang+'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description,quote=True)+'"><meta name="robots" content="index,follow"><link rel="canonical" href="'+ORIGIN+CANONICAL_OVERRIDE.get(path,path)+'"><meta property="og:title" content="'+esc(title,quote=True)+'"><meta property="og:description" content="'+esc(description,quote=True)+'"><meta property="og:type" content="'+('article' if any(item.get('@type')=='Article' for item in (extra or [])) else 'website')+'"><meta property="og:url" content="'+ORIGIN+CANONICAL_OVERRIDE.get(path,path)+'"><meta property="og:image" content="'+share_url+'"><meta property="og:image:alt" content="'+share_alt+'"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+esc(title,quote=True)+'"><meta name="twitter:description" content="'+esc(description,quote=True)+'"><meta name="twitter:image" content="'+share_url+'"><meta name="twitter:image:alt" content="'+share_alt+'"><meta name="theme-color" content="#111315"><link rel="icon" href="/assets/favicon.svg?v=20261030-detail-review" type="image/svg+xml"><link rel="stylesheet" href="'+SITE_CSS+'">'+('<link rel="stylesheet" href="'+BLOG_CSS+'">' if path=='/guides/' or path.startswith('/blog/') else '')+'<script src="'+SITE_JS+'" defer></script>'+'<script type="application/ld+json">'+json.dumps({'@context':'https://schema.org','@graph':schema},ensure_ascii=False).replace('</',r'<\/')+'</script></head><body'+(' class="has-product-quote"' if product_page else '')+'>'+header(path)+'<main id="main" tabindex="-1">'+body+'</main>'+footer()+'</body></html>'
  file.write_text(html);PAGES[:]=[p for p in PAGES if p[0]!=path];PAGES.append((path,title,description))
 
 exec(compile((ROOT/'tools/editorial.py').read_text(),str(ROOT/'tools/editorial.py'),'exec'))
@@ -136,8 +139,9 @@ exec(compile((ROOT/'tools/editorial.py').read_text(),str(ROOT/'tools/editorial.p
 exec(compile((ROOT/'tools/certificates.py').read_text(),str(ROOT/'tools/certificates.py'),'exec'))
 
 exec(compile((ROOT/'tools/ux.py').read_text(),str(ROOT/'tools/ux.py'),'exec'))
-write('/','Custom Packaging Solutions for Your Brand | PackHubGlobe','Explore custom boxes, bags, labels and printed packaging tailored to your brand, products and business needs.',ux_home())
-write('/products/','Custom Packaging Products: Boxes, Bags & Print | PackHubGlobe','Compare custom printed boxes, bags, pouches, insert cards, stickers and labels for your brand.',intro('Product directory','Packaging for every part of your brand.','Choose a category to explore boxes, bags, pouches and printed accessories.')+'<section class="wrap section" style="padding-top:0">'+cards()+'<p class="catalog-browse-link"><a class="textlink" href="/catalog/">Browse product photos and specifications ↗</a></p></section>'+cta())
+exec(compile((ROOT/'tools/seo_content.py').read_text(),str(ROOT/'tools/seo_content.py'),'exec'))
+write('/','Custom Packaging Solutions for Your Brand | PackHubGlobe','Explore custom boxes, bags, labels and printed packaging tailored to your brand, products and business needs.',ux_home().removesuffix(cta())+home_format_links()+cta())
+write('/products/','Custom Packaging Products: Boxes, Bags & Print | PackHubGlobe','Compare custom printed boxes, bags, pouches, insert cards, stickers and labels for your brand.',intro('Product directory','Packaging for every part of your brand.','Choose a category to explore boxes, bags, pouches and printed accessories.')+'<section class="wrap section" style="padding-top:0">'+cards()+'<p class="catalog-browse-link"><a class="textlink" href="/catalog/">Browse product photos and specifications ↗</a></p></section>'+products_index_depth()+cta())
 for c in CATEGORIES:
  formats=''
  for name,description in c['formats']:

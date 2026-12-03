@@ -3,21 +3,22 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync('assets/app.js','utf8');
-for(const [referrer,expected] of [
- ['https://www.packhubglobe.com/catalog/example/?email=private@example.com','/catalog/example/'],
- ['https://example.com/private',''],
- ['', ''],
- ['https://www.packhubglobe.com/request-quote/?product=old','']
+for(const [referrer,expected,query] of [
+ ['https://www.packhubglobe.com/catalog/example/?email=private@example.com','/catalog/example/','hash'],
+ ['https://example.com/private','','hash'],
+ ['', '','legacy'],
+ ['https://www.packhubglobe.com/request-quote/?product=old','','legacy']
 ]){
  const elements={product:{options:[{value:'Custom Box · PHG-123'}],value:''},details:{value:''},source_page:{value:''},product_reference:{value:''}};
  const form={elements,addEventListener(){}};
  const document={referrer,querySelector:s=>s==='#quote-form'?form:s==='#download-brief'?{addEventListener(){}}:null,querySelectorAll:()=>[],addEventListener(){}};
- vm.runInNewContext(source,{document,location:{origin:'https://www.packhubglobe.com',pathname:'/request-quote/',search:'?product=Custom%20Box%20%C2%B7%20PHG-123'},URLSearchParams,URL});
+ const context='product=Custom%20Box%20%C2%B7%20PHG-123';
+ vm.runInNewContext(source,{document,location:{origin:'https://www.packhubglobe.com',pathname:'/request-quote/',search:query==='hash'?'':'?'+context,hash:query==='hash'?'#'+context:''},URLSearchParams,URL});
  assert.equal(elements.source_page.value,expected);
  assert.equal(elements.product_reference.value,'PHG-123');
  assert.equal(elements.product.value,'Custom Box · PHG-123');
 }
-console.log('PASS context capture, query stripping, foreign and absent referrers');
+console.log('PASS context capture from fragment and legacy query, query stripping, foreign and absent referrers');
 for(const scenario of ['success','legacy form','failure','html','network','too many','large file','total size','bad extension']){
  const success=['success','legacy form'].includes(scenario);
  const result={hidden:true,textContent:'',scrollIntoView(){}};

@@ -11,7 +11,7 @@ expected={'paper-bags':{'paper-bag','paper-mailer'},'plastic-bags':{'poly','poly
 errors=[];image_uses=defaultdict(int);blocks=0;unique=set();pages=0
 for file in sorted(ROOT.rglob('*.html')):
  if any(p in ['.git','qa'] for p in file.relative_to(ROOT).parts):continue
- pages+=1;path='/'+str(file.relative_to(ROOT)).removesuffix('index.html');s=BeautifulSoup(file.read_text(),'html.parser')
+ pages+=1;path='/'+file.relative_to(ROOT).as_posix().removesuffix('index.html');s=BeautifulSoup(file.read_text(),'html.parser')
  for node in s.select('main p,main li,main dt,main dd,main summary,main h1,main h2,main h3'):
   text=node.get_text(' ',strip=True)
   if not text:continue

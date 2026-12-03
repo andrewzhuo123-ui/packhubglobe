@@ -216,8 +216,17 @@ exec(compile((ROOT/'tools/hub_content.py').read_text(),str(ROOT/'tools/hub_conte
 
 collection_copy=json.loads((ROOT/'content/catalog-collection-copy.json').read_text())
 
+CATALOG_PAGE_SIZE=96;CATALOG_VISIBLE=24;LISTING_TOTALS={}
+catalog_variant_data=json.loads((ROOT/'content/catalog-variants.json').read_text())
+VARIANT_OF={v:g['canonical'] for g in catalog_variant_data['groups'] for v in g['variants']}
+VARIANTS_BY={g['canonical']:g['variants'] for g in catalog_variant_data['groups']}
+CATALOG_BY_PATH={r['path']:r for r in catalog_records.values()}
+assert set(VARIANT_OF)|set(VARIANTS_BY)<=set(CATALOG_BY_PATH),'Unknown path in catalog-variants.json'
+
 def catalog_listing(base,name,ids,all_products=False):
- total=ceil(len(ids)/24)
+ # Design variants are reached from their representative page, not listed separately.
+ ids=[id for id in ids if catalog_records[id]['path'] not in VARIANT_OF]
+ total=ceil(len(ids)/CATALOG_PAGE_SIZE);LISTING_TOTALS[base]=total
  for page in range(1,total+1):
   path=base if page==1 else base+'page-'+str(page)+'/'
   group_id=next((key for key,g in catalog_groups.items() if base=='/catalog/'+g['slug']+'/'),None)
@@ -235,11 +244,11 @@ def catalog_listing(base,name,ids,all_products=False):
   for ident,label,values in [('format','Packaging structure',formats),('material','Material reference',materials),('industry','Application',[v for v in ['Cosmetics & beauty','Apparel & fashion','Food & beverage','Jewelry & gifts','Electronics']])]:
    if 1<len(values)<=30:filters+='<label for="'+ident+'-filter">'+label+'<select id="'+ident+'-filter"><option value="">All '+label.lower()+'s</option>'+''.join('<option value="'+esc(value if ident in ['format','industry'] else value.lower(),quote=True)+'">'+esc(value.replace('-',' ').title() if ident=='format' else value)+'</option>' for value in values)+'</select></label>'
   filters+='</div>'
-  batch=ids[(page-1)*24:page*24]
-  product_cards=''.join(catalog_card(catalog_records[id],compact=True) for id in batch[:12])
-  if len(batch)>12:product_cards+='<details class="ux-more-products"><summary>View '+str(len(batch)-12)+' more product references on this page</summary><div class="catalog-grid">'+''.join(catalog_card(catalog_records[id],compact=True) for id in batch[12:])+'</div></details>'
+  batch=ids[(page-1)*CATALOG_PAGE_SIZE:page*CATALOG_PAGE_SIZE]
+  product_cards=''.join(catalog_card(catalog_records[id],compact=True) for id in batch[:CATALOG_VISIBLE])
+  if len(batch)>CATALOG_VISIBLE:product_cards+='<details class="ux-more-products"><summary>View '+str(len(batch)-CATALOG_VISIBLE)+' more product references on this page</summary><div class="catalog-grid">'+''.join(catalog_card(catalog_records[id],compact=True) for id in batch[CATALOG_VISIBLE:])+'</div></details>'
   body+='<section class="wrap catalog-layout" data-catalog-scope="'+esc(scope,quote=True)+'">'+catalog_navigation(base)+'<div class="catalog-results"><h2>Compare custom packaging designs</h2><div class="catalog-toolbar"><p>'+str(len(ids))+(' product' if len(ids)==1 else ' products')+' · Page '+str(page)+' of '+str(total)+'</p><div class="catalog-search" hidden><label for="catalog-search">'+search_label+'</label><input type="search" id="catalog-search" placeholder="Name, material or PHG reference" autocomplete="off" list="catalog-suggestions"><datalist id="catalog-suggestions"><option value="Corrugated mailer"><option value="Magnetic box"><option value="Stand-up pouch"><option value="Drawer box"></datalist><button type="button" id="catalog-clear">Clear</button></div></div><p id="catalog-search-status" class="smallnote" role="status" aria-live="polite"></p>'+filters+'<div class="catalog-grid" id="catalog-grid">'+product_cards+'</div>'+catalog_pagination(base,page,total)+'</div></section>'+(catalog_hub_guide(base) if page==1 else '')+catalog_buying_guide()+cta()
-  listing_schema={'@type':'ItemList','name':name,'url':ORIGIN+path,'numberOfItems':len(ids),'itemListElement':[{'@type':'ListItem','position':(page-1)*24+i+1,'url':ORIGIN+catalog_records[id]['path'],'item':{'@type':'Product','name':catalog_records[id]['name'],'sku':catalog_records[id]['reference'],'url':ORIGIN+catalog_records[id]['path'],'image':ORIGIN+catalog_records[id]['image']['path'],'additionalProperty':[{'@type':'PropertyValue','name':k,'value':v} for k,v in [('MOQ','500 pieces')]+catalog_records[id]['facts'][:3]]}} for i,id in enumerate(ids[(page-1)*24:page*24])]}
+  listing_schema={'@type':'ItemList','name':name,'url':ORIGIN+path,'numberOfItems':len(ids),'itemListElement':[{'@type':'ListItem','position':(page-1)*CATALOG_PAGE_SIZE+i+1,'url':ORIGIN+catalog_records[id]['path'],'item':{'@type':'Product','name':catalog_records[id]['name'],'sku':catalog_records[id]['reference'],'url':ORIGIN+catalog_records[id]['path'],'image':ORIGIN+catalog_records[id]['image']['path'],'additionalProperty':[{'@type':'PropertyValue','name':k,'value':v} for k,v in [('MOQ','500 pieces')]+catalog_records[id]['facts'][:3]]}} for i,id in enumerate(batch)]}
   write(path,('Custom Packaging Catalog | MOQ 500 pcs' if all_products else name+' | Custom Packaging')+(' · Page '+str(page) if page>1 else '')+' | PackHubGlobe',('Browse '+str(len(ids))+' custom packaging references: '+('boxes, bags, pouches and accessories' if all_products else name.lower())+'. Compare structures and materials. MOQ 500 pieces; request a project quote.'+(' Page '+str(page)+'.' if page>1 else '')),body,[listing_schema,catalog_faq_schema(path)])
 
 # Interleave source groups so the main collection opens with a varied range.
@@ -280,12 +289,20 @@ for product_id, record in catalog_records.items():
  technical=product_editorial(record,rows)
  technical=re.sub(r'<section id="([^"]+)"><h2>([^<]*)</h2><p>([^<]*)</p></section>',lambda match:'<section id="'+match[1]+'"><details class="ux-technical-details"><summary><h2>'+match[2]+'</h2></summary><p>'+match[3]+'</p></details></section>',technical)
  body+=technical
- related_pool=[r for id,r in catalog_records.items() if id!=product_id and r['format']==record['format']]
- if len(related_pool)<3:related_pool.extend(r for id,r in catalog_records.items() if id!=product_id and r['family']==record['family'] and r not in related_pool)
+ own_group={VARIANT_OF.get(record['path'],record['path'])}|set(VARIANTS_BY.get(VARIANT_OF.get(record['path'],record['path']),[]))
+ related_pool=[r for id,r in catalog_records.items() if r['path'] not in own_group and r['path'] not in VARIANT_OF and r['format']==record['format']]
+ if len(related_pool)<3:related_pool.extend(r for id,r in catalog_records.items() if r['path'] not in own_group and r['path'] not in VARIANT_OF and r['family']==record['family'] and r not in related_pool)
  application=next((v for k,v in record['facts'] if k=='Application'),'')
  related_items=sorted(related_pool,key=lambda r:(r['format']==record['format'],bool(application) and any(k=='Application' and v==application for k,v in r['facts']),len(set(r['groups'])&set(record['groups']))),reverse=True)[:3]
  body+='<section class="section wrap"><h2>Compare related product references.</h2><div class="catalog-grid related-products">'+''.join(catalog_card(r,'h3',compact=True) for r in related_items)+'</div></section>'
- body+=companion_links(record)
+ if record['path'] in VARIANTS_BY:
+  variants=[CATALOG_BY_PATH[v] for v in VARIANTS_BY[record['path']]]
+  body+='<section class="section wrap" id="design-variants"><h2>Design variants of this style.</h2><p>These '+str(len(variants))+' references share the specification above and differ in printed design, color or size reference. Quote any of them with the same brief; confirm the final artwork and dimensions for your order.</p><div class="catalog-grid variant-products">'+''.join(catalog_card(v,'h3',compact=True) for v in variants)+'</div></section>'
+ elif record['path'] in VARIANT_OF:
+  main_style=CATALOG_BY_PATH[VARIANT_OF[record['path']]]
+  CANONICAL_OVERRIDE[record['path']]=main_style['path']
+  body+='<section class="section wrap" id="design-variants"><h2>Part of a design-variant set.</h2><p>This reference shares its specification with <a href="'+main_style['path']+'">'+esc(main_style['name'])+' · '+main_style['reference']+'</a>, which lists every design variant of the style. Use either reference in your enquiry.</p></section>'
+ body+=companion_links(record)+catalog_format_links(record)
  body+='<section class="section softbg"><div class="wrap"><h2>Explore related packaging.</h2><div class="related-links"><a href="/catalog/'+record['family']+'/">'+FAMILIES[record['family']]+'</a>'+''.join('<a href="/catalog/'+catalog_groups[g]['slug']+'/">'+esc(catalog_groups[g]['public_name'])+'</a>' for g in record['groups'])+'</div></div></section>'+cta()
  schema={'@type':'Product','name':name,'sku':reference,'url':ORIGIN+record['path'],'image':ORIGIN+image['path'],'description':description,'brand':{'@id':ORIGIN+'/#brand'},'category':group['public_name'],'additionalProperty':[{'@type':'PropertyValue','name':label,'value':value} for label,value in rows]}
  write(record['path'],name+' · '+reference+' | PackHubGlobe',description,body,[schema],breadcrumb=[('/catalog/','Product collection'),('/catalog/'+group['slug']+'/',group['public_name']),(record['path'],name+' · '+reference)])
@@ -295,12 +312,32 @@ map_file=ROOT/'content/page-map.csv'
 with map_file.open(encoding='utf-8-sig',newline='') as stream:
  reader=csv.DictReader(stream);fields=reader.fieldnames;planned=[r for r in reader if '/catalog/' not in r['url']]
 for path,title,description in PAGES:
- if path.startswith('/catalog/'):
+ if path.startswith('/catalog/') and path not in CANONICAL_OVERRIDE:
   planned.append(dict(zip(fields,[ORIGIN+path,title,'/catalog/',title.split(' | ')[0],'P1','Catalog','implemented','Merchant product page captured 2026-10-16'])))
 with map_file.open('w',encoding='utf-8-sig',newline='') as stream:
  writer=csv.DictWriter(stream,fieldnames=fields);writer.writeheader();writer.writerows(planned)
 
 # Small search index uses only the curated public fields; original metadata remains in content/.
-search=[{'name':r['name'],'reference':r['reference'],'path':r['path'],'image':r['image']['path'],'family':r['family'],'format':r['format'],'srcset':', '.join(url+' '+str(width)+'w' for url,width in RESPONSIVE.get(r['image']['path'],[])),'gallery':[im['path'] for im in r.get('gallery',[])],'imageWidth':r['image']['width'],'imageHeight':r['image']['height'],'chat':catalog_chat(r),'searchText':' '.join(value for label,value in r['facts']),'facts':[['MOQ','500 pieces']]+[(label,catalog_fact_preview(value)) for label,value in r['facts'][:5]],'groups':[catalog_groups[g]['public_name'] for g in r['groups']]} for r in catalog_records.values()]
+search=[{'name':r['name'],'reference':r['reference'],'path':r['path'],'image':r['image']['path'],'family':r['family'],'format':r['format'],'srcset':', '.join(url+' '+str(width)+'w' for url,width in RESPONSIVE.get(r['image']['path'],[])),'gallery':[im['path'] for im in r.get('gallery',[])],'imageWidth':r['image']['width'],'imageHeight':r['image']['height'],'chat':catalog_chat(r),'searchText':' '.join(value for label,value in r['facts']),'facts':[['MOQ','500 pieces']]+[(label,catalog_fact_preview(value)) for label,value in r['facts'][:5]],'groups':[catalog_groups[g]['public_name'] for g in r['groups']],**({'variantOf':VARIANT_OF[r['path']]} if r['path'] in VARIANT_OF else {})} for r in catalog_records.values()]
 (ROOT/'assets/catalog-index.json').write_text(json.dumps(search,ensure_ascii=False))
 (catalog_data/'publication.json').write_text(json.dumps({'products':len(catalog_records),'groups':{id:{'name':g['public_name'],'published':len(catalog_selection[id]),'candidates':len(json.loads((catalog_data/'listings.json').read_text()).get(id, catalog_selection[id]))} for id,g in catalog_groups.items()},'public_paths':[p[0] for p in PAGES if p[0].startswith('/catalog/')]},indent=2))
+
+# Pagination moved from 24 to 96 products per page. Every superseded page URL, including earlier
+# redirects, points to the page that now holds the products it listed (or the collection base).
+legacy_pages=set(json.loads((ROOT/'content/catalog-legacy-pagination.json').read_text()))
+legacy_pages|=set(json.loads((ROOT/'content/catalog-redirects.json').read_text()))
+pagination_redirects={}
+for old in sorted(legacy_pages):
+ match=re.fullmatch(r'(/catalog/(?:[^/]+/)?)page-(\d+)/',old)
+ if not match:continue
+ base,number=match[1],int(match[2])
+ total=LISTING_TOTALS.get(base,1)
+ if number<=total:continue
+ new=min(total,(number-1)*24//CATALOG_PAGE_SIZE+1)
+ pagination_redirects[old]=base if new<=1 else base+'page-'+str(new)+'/'
+(ROOT/'content/catalog-redirects.json').write_text(json.dumps(pagination_redirects,indent=2)+'\n')
+htaccess=(ROOT/'.htaccess').read_text()
+start='# Keep superseded catalog pagination URLs usable after the product review.\n';end='# Build sources and Git metadata are not public site content.\n'
+rules=''.join('RewriteRule ^'+re.escape(old.lstrip('/'))+'$ '+new+' [R=301,L,NE]\n' for old,new in pagination_redirects.items())
+head,rest=htaccess.split(start,1);_,tail=rest.split(end,1)
+(ROOT/'.htaccess').write_text(head+start+rules+end+tail)

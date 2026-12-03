@@ -10,6 +10,7 @@ OUT=ROOT/'qa/catalog-audit';OUT.mkdir(parents=True,exist_ok=True)
 index=json.loads((ROOT/'assets/catalog-index.json').read_text())
 by_path={r['path']:r for r in index}
 errors=[];pages=[];paragraphs=0
+VARIANT_OF={v:g['canonical'] for g in json.loads((ROOT/'content/catalog-variants.json').read_text())['groups'] for v in g['variants']}
 
 def check(ok,path,message):
  if not ok:errors.append(path+': '+message)
@@ -29,7 +30,8 @@ for r in index:
  path=r['path'];s=read(path);main=s.select_one('main')
  check(len(s.select('h1'))==1 and s.h1.get_text(strip=True)==r['name'],path,'H1/name')
  check(r['name'] in s.title.get_text() and r['reference'] in s.title.get_text(),path,'title/name/SKU')
- check(s.select_one('link[rel=canonical]')['href']=='https://www.packhubglobe.com'+path,path,'canonical')
+ check(s.select_one('link[rel=canonical]')['href']=='https://www.packhubglobe.com'+VARIANT_OF.get(path,path),path,'canonical')
+ check(r.get('variantOf')==VARIANT_OF.get(path),path,'variant index flag')
  image=s.select_one('.catalog-product-image img')
  check(image and image['src']==r['image'] and image['alt']==r['name'],path,'hero image')
  schemas=[]
@@ -48,7 +50,8 @@ for r in index:
  message=parse_qs(urlparse(r['chat']).query)['text'][0]
  check(all(v in message for v in [r['name'],r['reference'],'https://www.packhubglobe.com'+path]),path,'search inquiry')
  for a in s.select('.detailcopy a[href*="request-quote"],.help-note a[href*="request-quote"]'):
-  value=parse_qs(urlparse(a['href']).query).get('product',[''])[0]
+  value=parse_qs(urlparse(a['href']).fragment).get('product',[''])[0]
+  check(not urlparse(a['href']).query,path,'crawlable quote query')
   check(r['name'] in value and r['reference'] in value,path,'quote context')
  check(s.select_one('.detailcopy .eyebrow').get_text(strip=True)==r['groups'][0],path,'primary collection')
  related=[by_path[a['href']] for a in s.select('.related-products .catalog-photo')]
@@ -56,6 +59,7 @@ for r in index:
  same=sum(x['format']==r['format'] for x in index)-1
  check(sum(x['format']==r['format'] for x in related)==min(same,3),path,'related format')
  check(all(x['family']==r['family'] for x in related),path,'related family')
+ check(not any(x['path'] in VARIANT_OF for x in related),path,'related variant')
  if r['format'] in ['spout','drink-pouch','flat','side-gusset','flat-bottom','roll-bag','paper-mailer']:
   check('Keep the pouch standing' not in main.get_text(' ',strip=True),path,'incorrect standing assumption')
  check('856 products' not in main.get_text(),path,'obsolete catalog count')
@@ -68,7 +72,7 @@ for file in sorted((ROOT/'catalog').rglob('index.html')):
  if path in by_path:continue
  s=read(path);base=re.sub(r'/page-\d+/$','/',path)
  collection_members.setdefault(base,[])
- cards=s.select('.catalog-grid:not(.related-products) .catalog-card')
+ cards=s.select('.catalog-grid:not(.related-products):not(.variant-products) .catalog-card')
  check(bool(cards),path,'empty collection')
  check(len(s.select('h1'))==1,path,'collection heading')
  for card in cards:
@@ -87,11 +91,11 @@ for file in sorted((ROOT/'catalog').rglob('index.html')):
 
 for base,members in collection_members.items():
  check(len(members)==len(set(members)),base,'duplicate across pagination')
- if base=='/catalog/':expected_members=set(by_path)
+ if base=='/catalog/':expected_members=set(by_path)-set(VARIANT_OF)
  else:
   title=read(base).h1.get_text(strip=True).rstrip('.')
   family=base.split('/')[-2]
-  expected_members={r['path'] for r in index if (r['family']==family if family in ['paper-boxes','bags','packaging-accessories'] else title in r['groups'])}
+  expected_members={r['path'] for r in index if r['path'] not in VARIANT_OF and (r['family']==family if family in ['paper-boxes','bags','packaging-accessories'] else title in r['groups'])}
  check(set(members)==expected_members,base,'incomplete paginated membership')
 
 # Regressions found by visual review: these images must not revert to source labels.

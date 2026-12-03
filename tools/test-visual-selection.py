@@ -5,10 +5,15 @@ from collections import Counter
 import hashlib,json
 ROOT=Path(__file__).resolve().parents[1]
 class Photos(HTMLParser):
- def __init__(self):super().__init__();self.images=[]
+ def __init__(self):super().__init__();self.images=[];self.drawer=0
  def handle_starttag(self,tag,attrs):
   attrs=dict(attrs)
-  if tag=='img' and not attrs.get('src','').endswith('.svg'):self.images.append(attrs)
+  # The quick-quote drawer repeats the hero as a 72px context thumbnail; it is not a separate photo.
+  if self.drawer and tag=='div':self.drawer+=1
+  elif tag=='div' and 'quick-context' in attrs.get('class','').split():self.drawer=1
+  if tag=='img' and not self.drawer and not attrs.get('src','').endswith('.svg'):self.images.append(attrs)
+ def handle_endtag(self,tag):
+  if self.drawer and tag=='div':self.drawer-=1
 records=json.loads((ROOT/'assets/catalog-index.json').read_text())
 selection=json.loads((ROOT/'content/visual-selection.json').read_text())
 by_ref={item['reference']:item for item in records}

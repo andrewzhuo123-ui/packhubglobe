@@ -34,11 +34,15 @@ for c in CATEGORIES:
  body=detailhero('Custom packaging',c['name'],c['summary'],art(c['art']),c['name'],trail)
  used_images={ux_item(UX_VISUALS['family_heroes'][c['art']])['image']}
  shown_formats=set()
+ # Small families can use every product reference in the format grid; hold one back for the comparison group.
+ pool=ux_references('/products/'+family+'/',exclude=used_images)
+ grid_images={format_references[r[0]]['image'] for r in items if r[0] in format_references}
+ reserved={pool[-1]['image']} if pool and all(x['image'] in grid_images for x in pool) else set()
  body+='<section class="section wrap"><div class="sectionhead centered"><h2>Choose your format.</h2><p>'+c['intro']+'</p></div><div class="formats">'
  for slug,name,desc,options,check,use in items:
   if slug not in format_references:continue
   reference=format_references.get(slug)
-  if reference['image'] in used_images:continue
+  if reference['image'] in used_images or reference['image'] in reserved:continue
   shown_formats.add(slug)
   photo=('<a class="format-photo" href="/products/'+family+'/'+slug+'/"><div class="art"><img src="'+reference['image']+'" alt="'+esc(name,quote=True)+' structure reference" width="'+str(reference['width'])+'" height="'+str(reference['height'])+'" loading="lazy"></div></a>') if reference else ''
   used_images.add(reference['image'])
@@ -48,7 +52,7 @@ for c in CATEGORIES:
  if missing:body+='<div class="ux-additional-formats"><h3>More formats to discuss</h3><p>Share your requirements for these structures. A matching reference and sample can be reviewed with your project.</p><div class="related-links">'+''.join('<a href="/products/'+family+'/'+item[0]+'/">'+esc(item[1])+'</a>' for item in missing)+'</div></div>'
  body+='<p class="catalog-browse-link"><a class="textlink" href="/catalog/">Browse product photos and specifications ↗</a></p></section><section class="section softbg"><div class="wrap split"><div><h2>Made around your product.</h2><p>Share the product, approximate size, quantity per design and delivery market. We can then review the material, print and sample you need.</p><a class="textlink" href="/guides/packaging-quote-checklist/">What to include in a quote request</a></div><div><h3>Explore the details</h3><div class="related-links vertical"><a href="/materials/">Materials & finishes</a><a href="/services/sampling/">Samples & approvals</a><a href="/services/artwork-preflight/">Artwork preparation</a></div></div></div></section>'+cta()
  comparisons=ux_references('/products/'+family+'/',exclude=used_images)
- body=body.removesuffix(cta())+('<section class="section wrap"><div class="sectionhead"><h2>Compare Product References</h2></div>'+ux_reference_cards(comparisons)+'</section>' if comparisons else '')+'<section class="section softbg"><div class="wrap faqwrap"><h2>Frequently Asked Questions</h2>'+ux_faq()+'</div></section>'+cta()
+ body=body.removesuffix(cta())+('<section class="section wrap"><div class="sectionhead"><h2>Compare Product References</h2></div>'+ux_reference_cards(comparisons)+'</section>' if comparisons else '')+family_depth(family,c['name'])+'<section class="section softbg"><div class="wrap faqwrap"><h2>Frequently Asked Questions</h2>'+ux_faq()+'</div></section>'+cta()
  write('/products/'+family+'/',c['name']+' with Custom Printing | PackHubGlobe',c['summary'],body)
  for slug,name,desc,options,check,use in items:
   path='/products/'+family+'/'+slug+'/'
@@ -63,6 +67,7 @@ for c in CATEGORIES:
   body+='<section class="section wrap product-details"><div><h2>Make it your own.</h2><p>Review these details with your product and artwork.</p>'+specs([('Structure & options',options),('Sample check',check),('For your quotation','Approximate dimensions or fill weight, quantity per size and design, artwork status and delivery country.')])+'</div><aside class="help-note"><h3>Not sure where to start?</h3><p>Send a product photo or reference with your enquiry. We’ll help you define the next step.</p><a class="textlink" href="/guides/packaging-sample-types/">Understand sample options</a><a class="textlink" href="/guides/packaging-print-proof/">Review print proofs</a><p class="smallnote">Catalog references start at 500 pieces. Confirm the final features, performance requirements and quantity split in the written quotation.</p></aside></section>'
   body+='<section class="section wrap"><h2>Compare product references.</h2><p>Browse images and specification starting points for this packaging direction.</p><a class="textlink" href="'+format_collection(slug,family)+'">Browse related product references ↗</a></section>'
   if buying_guide:body+=buying_guide['body']
+  body+=format_depth(family,slug,name,options,check,use)
   other=[family+'/'+r[0] for r in items if r[0]!=slug][:3]
   body+='<section class="section softbg"><div class="wrap"><h2>Other formats to explore.</h2>'+related(other)+'</div></section>'+cta()
   write(path,title+' | PackHubGlobe',desc,body,[{'@type':'Service','name':title,'description':desc,'serviceType':'Packaging specification and custom printing'}])
@@ -124,7 +129,7 @@ for slug,title,desc,chapters in allguides:
  for item in candidates:
   if item['format'] not in formats:examples.append(item);formats.add(item['format'])
  examples=(examples+[item for item in candidates if item not in examples])[:3]
- body=body.removesuffix(cta())+'<section class="section wrap" id="product-examples"><h2>Compare specification references</h2><p>Use these product images and reference specifications to apply the decisions in this guide. They are starting points for your quotation, and should be confirmed against your final specification.</p>'+ux_reference_cards(examples)+'</section>'+cta()
+ body=body.removesuffix(cta())+guide_topic_links(allowed)+'<section class="section wrap" id="product-examples"><h2>Compare specification references</h2><p>Use these product images and reference specifications to apply the decisions in this guide. They are starting points for your quotation, and should be confirmed against your final specification.</p>'+ux_reference_cards(examples)+'</section>'+cta()
  write('/guides/'+slug+'/',title+' | PackHubGlobe',desc,body,guide_schemas(slug,title,chapters,updated))
 overview+='</div></section>'+cta()
 write('/guides/','Packaging Guides for B2B Buyers | PackHubGlobe','Compare packaging structures, dimensions, print proofs, sample types, label rolls and material choices.',overview,[{'@type':'ItemList','name':'Packaging buyer guides','numberOfItems':len(allguides),'itemListElement':[{'@type':'ListItem','position':i+1,'name':g[1],'url':ORIGIN+'/guides/'+g[0]+'/'} for i,g in enumerate(allguides)]}])
@@ -153,8 +158,8 @@ error=(ROOT/'404/index.html').read_text().replace('content="index,follow"','cont
 exec(compile((ROOT/'tools/blog.py').read_text(),str(ROOT/'tools/blog.py'),'exec'))
 
 from xml.sax.saxutils import escape as xesc
-(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('  <url><loc>'+xesc(ORIGIN+p[0])+'</loc>'+('<lastmod>'+BLOG_LASTMOD[p[0]]+'</lastmod>' if p[0] in BLOG_LASTMOD else '<lastmod>2026-11-05</lastmod>' if p[0].startswith('/guides/') else '')+'</url>\n' for p in sorted(PAGES))+'</urlset>\n')
-(ROOT/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /tools/\nDisallow: /content/\nDisallow: /qa/\nDisallow: /.git/\n\n# Public search and retrieval crawlers use the same rules as all visitors.\n# Training policy is unchanged; no training-specific permission is required for search.\nSitemap: '+ORIGIN+'/sitemap.xml\n')
+(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join('  <url><loc>'+xesc(ORIGIN+p[0])+'</loc>'+('<lastmod>'+BLOG_LASTMOD[p[0]]+'</lastmod>' if p[0] in BLOG_LASTMOD else '<lastmod>2026-11-05</lastmod>' if p[0].startswith('/guides/') else '')+'</url>\n' for p in sorted(PAGES) if p[0] not in CANONICAL_OVERRIDE)+'</urlset>\n')
+(ROOT/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /tools/\nDisallow: /content/\nDisallow: /qa/\nDisallow: /.git/\n# Legacy enquiry URLs with product parameters duplicate /request-quote/.\nDisallow: /request-quote/?\n\n# Public search and retrieval crawlers use the same rules as all visitors.\n# Training policy is unchanged; no training-specific permission is required for search.\nSitemap: '+ORIGIN+'/sitemap.xml\n')
 (ROOT/'llms.txt').write_text('# PackHubGlobe\n\nCustom packaging and printing for business buyers. Contact: '+EMAIL+'. Catalog MOQ is 500 pieces. Pricing, materials and production timing require a project-specific quotation. Original virtual-brand imagery is illustrative.\n\n'+''.join('- ['+title+']('+ORIGIN+path+'): '+desc+'\n' for path,title,desc in PAGES if path in ['/','/catalog/','/products/','/industries/','/materials/','/services/','/guides/','/about/','/factory/','/request-quote/'] or path.startswith(('/guides/','/blog/','/products/','/industries/','/materials/','/services/'))))
 # Superseded pagination is redirected; it must not remain as an orphaned HTML page.
 for old_path in json.loads((ROOT/'content/catalog-redirects.json').read_text()):

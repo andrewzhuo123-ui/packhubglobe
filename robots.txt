@@ -4,6 +4,8 @@ Disallow: /tools/
 Disallow: /content/
 Disallow: /qa/
 Disallow: /.git/
+# Legacy enquiry URLs with product parameters duplicate /request-quote/.
+Disallow: /request-quote/?
 
 # Public search and retrieval crawlers use the same rules as all visitors.
 # Training policy is unchanged; no training-specific permission is required for search.

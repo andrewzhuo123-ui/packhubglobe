@@ -55,7 +55,7 @@ for source in sorted((ROOT/'content/blog').glob('*.md')):
  if len(article.select('.blog-sources li'))!=2:own.append('Expected two footnotes')
  published=date.fromisoformat(meta['publishedAt'])
  batch_count+=published==batch_date
- if page.select_one('time')['datetime']!=published.isoformat() or page.select_one('time').get_text()!=published.strftime('%-d %B %Y'):own.append('Publication date mismatch')
+ if page.select_one('time')['datetime']!=published.isoformat() or page.select_one('time').get_text()!=str(published.day)+published.strftime(' %B %Y'):own.append('Publication date mismatch')
  graph=json.loads(page.select_one('script[type="application/ld+json"]').string)['@graph'];schema=next(n for n in graph if n['@type']=='Article')
  if schema['datePublished']!=meta['publishedAt'] or schema['author']['name']!=meta['author']:own.append('Article schema mismatch')
  if re.search(r'Leading paragraph:|featured paragraph:|Dive deeper paragraph:|\[图片占位符\]',article.get_text(),re.I):own.append('Visible writing instructions')

@@ -3,7 +3,7 @@
  const drawer=document.querySelector('#quick-quote-dialog');
  if(drawer){
   drawer.querySelector('[data-close-quick]').onclick=()=>drawer.close();
-  document.addEventListener('click',event=>{const a=event.target.closest('a[href^="/request-quote/?product="]');if(!a||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!a.closest('.detailhero,.ux-mobile-quote,.cta'))return;event.preventDefault();drawer.showModal();track('rfq_drawer_open',drawer.querySelector('form'));track('rfq_form_view',drawer.querySelector('form'))});
+  document.addEventListener('click',event=>{const a=event.target.closest('a[href^=\"/request-quote/#product=\"]');if(!a||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!a.closest('.detailhero,.ux-mobile-quote,.cta'))return;event.preventDefault();drawer.showModal();track('rfq_drawer_open',drawer.querySelector('form'));track('rfq_form_view',drawer.querySelector('form'))});
   drawer.addEventListener('close',()=>track('rfq_drawer_close',drawer.querySelector('form')));
  }
  document.querySelectorAll('[data-fast-quote]').forEach(form=>{

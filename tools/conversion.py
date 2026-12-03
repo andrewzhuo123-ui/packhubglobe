@@ -13,9 +13,9 @@ def home_fast_quote():
 def product_quote_drawer(body,path,extra):
  from html import unescape
  from urllib.parse import urlparse,parse_qs
- link=re.search(r'href="(/request-quote/\?product=[^"]+)"',body)
+ link=re.search(r'href="(/request-quote/#product=[^"]+)"',body)
  if not link:return ''
- url=unescape(link[1]);product=parse_qs(urlparse(url).query).get('product',[''])[0]
+ url=unescape(link[1]);product=parse_qs(urlparse(url).fragment).get('product',[''])[0]
  reference=next((v.get('sku','') for v in extra or [] if v.get('@type')=='Product'),'')
  image=re.search(r'<img\b[^>]*src="([^"]+)"',body)
  return '<dialog id="quick-quote-dialog" class="quick-quote-dialog" aria-labelledby="quick-quote-title"><div class="quick-dialog-head"><h2 id="quick-quote-title">Request a project quote</h2><button type="button" data-close-quick aria-label="Close quote request">Close</button></div>'+fast_quote_form('quick',product,reference,path,image[1] if image else '')+'<p><a class="textlink" href="'+esc(url,quote=True)+'">Full enquiry form &amp; artwork attachments ↗</a></p></dialog>'

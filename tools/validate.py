@@ -26,9 +26,11 @@ class Page(HTMLParser):
   if tag=='script' and self.in_schema:self.schema.append(json.loads(self.buffer));self.in_schema=False
 
 pages={};errors=[];links_checked=0;assets=set();descriptions=[];graph={}
+# Catalog design variants canonicalize to their representative style page and are omitted from the sitemap.
+VARIANT_OF={v:g['canonical'] for g in json.loads((ROOT/'content/catalog-variants.json').read_text())['groups'] for v in g['variants']}
 for file in ROOT.rglob('*.html'):
  if any(p in ['.git','qa'] for p in file.relative_to(ROOT).parts):continue
- path='/404.html' if file.name=='404.html' else '/'+str(file.relative_to(ROOT)).removesuffix('index.html')
+ path='/404.html' if file.name=='404.html' else '/'+file.relative_to(ROOT).as_posix().removesuffix('index.html')
  text=file.read_text();p=Page(text);pages[path]=p
  if p.duplicate_ids:errors.append(path+': duplicate IDs '+repr(p.duplicate_ids))
  if re.search(r'\b(?:Cutomized|Customezed|Offest|Carboard|Partone|Panton|Prinitng)\b',' '.join(p.text)):errors.append(path+': uncorrected source spelling')
@@ -37,7 +39,7 @@ for file in ROOT.rglob('*.html'):
  for tag in ['header','nav','main','footer']:
   if not any(t==tag for t,a in p.tags):errors.append(path+': missing '+tag)
  canon=[a.get('href') for t,a in p.tags if t=='link' and a.get('rel')=='canonical']
- if len(canon)!=1 or (path!='/404.html' and canon[0]!=ORIGIN+path):errors.append(path+': canonical mismatch')
+ if len(canon)!=1 or (path!='/404.html' and canon[0]!=ORIGIN+VARIANT_OF.get(path,path)):errors.append(path+': canonical mismatch')
  desc=[a.get('content') for t,a in p.tags if t=='meta' and a.get('name')=='description']
  if len(desc)!=1 or not desc[0]:errors.append(path+': missing description')
  elif path!='/404.html':descriptions.append(desc[0])
@@ -62,7 +64,7 @@ for file in ROOT.rglob('*.html'):
   resource=a.get('src') if tag in ['img','script'] else a.get('href') if tag=='link' and a.get('rel') in ['stylesheet','icon'] else None
   if resource:
    if resource.startswith('/'):
-    target=ROOT/unquote(urlparse(resource).path.lstrip('/'));assets.add(str(target.relative_to(ROOT)))
+    target=ROOT/unquote(urlparse(resource).path.lstrip('/'));assets.add(target.relative_to(ROOT).as_posix())
     if not target.is_file():errors.append(path+': missing asset '+resource)
    else:errors.append(path+': external runtime resource '+resource)
 for path,p in pages.items():
@@ -79,7 +81,7 @@ for path,p in pages.items():
    if target not in pages:errors.append(path+': missing link '+href)
    else:
     graph[path].append(target)
-    if u.fragment and unquote(u.fragment) not in pages[target].ids:errors.append(path+': missing anchor '+href)
+    if u.fragment and '=' not in u.fragment and unquote(u.fragment) not in pages[target].ids:errors.append(path+': missing anchor '+href)
   elif not (ROOT/unquote(target.lstrip('/'))).is_file():errors.append(path+': missing file '+href)
   links_checked+=1
 for path in set(re.findall(r'url\([\'"]?([^\)\'\"]+)',(ROOT/'assets/style.css').read_text())):
@@ -89,9 +91,11 @@ for path in set(re.findall(r'url\([\'"]?([^\)\'\"]+)',(ROOT/'assets/style.css').
  elif not path.startswith('data:'):errors.append('Unexpected CSS resource '+path)
 public=set(pages)-{'/404.html'}
 planned={urlparse(r['url']).path for r in csv.DictReader((ROOT/'content/page-map.csv').open(encoding='utf-8-sig'))}
-if public!=planned:errors.append('Planned-route mismatch: '+repr(public^planned))
+indexable=public-set(VARIANT_OF)
+if any(v not in public or VARIANT_OF[v] not in indexable for v in VARIANT_OF):errors.append('Variant canonical target missing')
+if indexable!=planned:errors.append('Planned-route mismatch: '+repr(indexable^planned))
 tree=ET.parse(ROOT/'sitemap.xml');sitemap=[n.text for n in tree.findall('.//{*}loc')]
-if set(sitemap)!={ORIGIN+p for p in public} or len(sitemap)!=len(public):errors.append('Sitemap mismatch')
+if set(sitemap)!={ORIGIN+p for p in indexable} or len(sitemap)!=len(indexable):errors.append('Sitemap mismatch')
 seen={'/'};queue=deque(['/'])
 while queue:
  for target in graph[queue.popleft()]:
@@ -99,5 +103,5 @@ while queue:
 if public-seen:errors.append('Unreachable pages: '+repr(public-seen))
 if len(set(p.title for path,p in pages.items() if path!='/404.html'))!=len(public):errors.append('Duplicate titles')
 if len(set(descriptions))!=len(public):errors.append('Duplicate descriptions')
-status={'status':'passed' if not errors else 'failed','public_pages':len(public),'html_files':len(pages),'planned_routes_covered':len(public&planned),'sitemap_urls':len(sitemap),'internal_links':links_checked,'referenced_assets':len(assets),'reachable_pages':len(seen&public),'jsonld_blocks':sum(len(p.schema) for p in pages.values()),'errors':errors}
+status={'status':'passed' if not errors else 'failed','public_pages':len(public),'html_files':len(pages),'canonical_variants':len(VARIANT_OF),'planned_routes_covered':len(public&planned),'sitemap_urls':len(sitemap),'internal_links':links_checked,'referenced_assets':len(assets),'reachable_pages':len(seen&public),'jsonld_blocks':sum(len(p.schema) for p in pages.values()),'errors':errors}
 (ROOT/'qa').mkdir(exist_ok=True);(ROOT/'qa/validation.json').write_text(json.dumps(status,indent=2));print(json.dumps(status,indent=2));raise SystemExit(bool(errors))

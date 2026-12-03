@@ -2,7 +2,7 @@ const menuButton=document.querySelector('.navbtn');
 menuButton?.addEventListener('click',()=>{const open=menuButton.getAttribute('aria-expanded')!=='true';menuButton.setAttribute('aria-expanded',String(open));document.querySelector('.navlinks').classList.toggle('open',open)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuButton?.getAttribute('aria-expanded')==='true'){menuButton.setAttribute('aria-expanded','false');document.querySelector('.navlinks').classList.remove('open');menuButton.focus()}});
 const form=document.querySelector('#quote-form');
-if(form){const params=new URLSearchParams(location.search);const product=params.get('product');if(product){const option=[...form.elements.product.options].find(o=>o.value===product);if(option)form.elements.product.value=product;else{form.elements.product.add(new Option(product,product,true,true))}}
+if(form){const params=new URLSearchParams((location.hash||'').slice(1)||location.search);const product=params.get('product');if(product){const option=[...form.elements.product.options].find(o=>o.value===product);if(option)form.elements.product.value=product;else{form.elements.product.add(new Option(product,product,true,true))}}
 if(form.elements.product_reference)form.elements.product_reference.value=product?.match(/\bPHG-[A-Za-z0-9-]+\b/)?.[0]||'';
 if(form.elements.source_page&&/^\/(?:[A-Za-z0-9_-]+\/)*(?:index\.html|404\.html)?$/.test(params.get('source')||''))form.elements.source_page.value=params.get('source');
 if(form.elements.source_page&&!form.elements.source_page.value&&document.referrer){try{const source=new URL(document.referrer);if(source.origin===location.origin&&source.pathname!==location.pathname)form.elements.source_page.value=source.pathname}catch{}}

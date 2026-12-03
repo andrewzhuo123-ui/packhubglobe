@@ -37,7 +37,7 @@ def catalog_format_links(record):
   if slug not in seen:seen.append(slug)
  links+=[seo_industry_link(s) for s in seen[:3]]
  lead=('Read how to specify '+SEO_FORMAT_NAMES[key].lower()+' before you adapt this reference' if key else 'Compare the packaging family behind this reference')
- return '<section class="section wrap"><h2>Specify this packaging format</h2><p>'+esc(lead)+'. The format guide lists the dimensions, construction and sample checks to include in your brief, and the industry pages show which companion components are usually planned together.</p><div class="related-links">'+''.join(links)+'</div></section>'
+ return '<section class="section wrap seo-links"><h2>Specify this packaging format</h2><p>'+esc(lead)+'. The format guide lists the dimensions, construction and sample checks to include in your brief, and the industry pages show which companion components are usually planned together.</p><div class="related-links">'+''.join(links)+'</div></section>'
 
 BLOG_TOPIC_LINKS={
  'sourcing-cost':(['custom-boxes/folding-cartons','flexible-pouches/stand-up-pouches','stickers-labels/roll-labels','custom-boxes/mailer-boxes'],['ecommerce','food-snacks','supplements']),
@@ -47,7 +47,7 @@ BLOG_TOPIC_LINKS={
  'pouches-food':(['flexible-pouches/stand-up-pouches','flexible-pouches/flat-bottom-pouches','flexible-pouches/spout-pouches','flexible-pouches/sachets'],['coffee-tea','pet-food','supplements','bakery'])}
 def blog_topic_links(category):
  formats,industries=BLOG_TOPIC_LINKS.get(category,BLOG_TOPIC_LINKS['sourcing-cost'])
- return '<section class="section wrap"><h2>Apply this to a packaging format</h2><p>Use these format and industry pages to turn the question above into a specification you can quote and sample.</p><div class="related-links">'+''.join(seo_format_link(k) for k in formats)+''.join(seo_industry_link(s) for s in industries)+seo_link('/products/','All packaging formats')+'</div></section>'
+ return '<section class="section wrap seo-links"><h2>Apply this to a packaging format</h2><p>Use these format and industry pages to turn the question above into a specification you can quote and sample.</p><div class="related-links">'+''.join(seo_format_link(k) for k in formats)+''.join(seo_industry_link(s) for s in industries)+seo_link('/products/','All packaging formats')+'</div></section>'
 
 def guide_topic_links(allowed):
  keys=[];
@@ -62,13 +62,13 @@ def guide_topic_links(allowed):
  families=[]
  for key in keys:
   if key.split('/')[0] not in families:families.append(key.split('/')[0])
- return '<section class="section wrap"><h2>Formats covered by this guide</h2><p>Open the format pages to see the specification fields and sample checks for each structure, or start from the industry that matches your product.</p><div class="related-links">'+''.join(seo_format_link(k) for k in keys[:5])+''.join(seo_link('/products/'+f+'/',SEO_FAMILY_NAMES[f]) for f in families[:3])+''.join(seo_industry_link(s) for s in industries[:4])+'</div></section>'
+ return '<section class="section wrap seo-links"><h2>Formats covered by this guide</h2><p>Open the format pages to see the specification fields and sample checks for each structure, or start from the industry that matches your product.</p><div class="related-links">'+''.join(seo_format_link(k) for k in keys[:5])+''.join(seo_link('/products/'+f+'/',SEO_FAMILY_NAMES[f]) for f in families[:3])+''.join(seo_industry_link(s) for s in industries[:4])+'</div></section>'
 
 def home_format_links():
  rows=''
  for family,name in SEO_FAMILY_NAMES.items():
   rows+='<div><h3><a href="/products/'+family+'/">'+esc(name)+'</a></h3><div class="related-links">'+''.join(seo_format_link(family+'/'+r[0]) for r in SEO_PRODUCTS[family][:4])+'</div></div>'
- return '<section class="section wrap"><h2>Find your packaging format</h2><p>Each format page explains what to measure, which construction options to compare and what a sample should confirm. Start with the family closest to your product, or browse by industry.</p><div class="two">'+rows+'</div><h3>Packaging by industry</h3><div class="related-links">'+''.join(seo_industry_link(r[0]) for r in SEO_INDUSTRIES)+'<a href="/industries/">All industries</a></div></section>'
+ return '<section class="section wrap seo-depth seo-links"><h2>Find your packaging format</h2><p>Each format page explains what to measure, which construction options to compare and what a sample should confirm. Start with the family closest to your product, or browse by industry.</p><div class="two">'+rows+'</div><h3>Packaging by industry</h3><div class="related-links">'+''.join(seo_industry_link(r[0]) for r in SEO_INDUSTRIES)+'<a href="/industries/">All industries</a></div></section>'
 
 FAMILY_NOTES={
  'custom-boxes':dict(
@@ -153,14 +153,16 @@ STEPS=[('Share the brief','Product, approximate dimensions or fill weight, quant
 def _faq(rows):return '<div class="faq">'+''.join('<details><summary>'+esc(q)+'</summary><p>'+esc(a)+'</p></details>' for q,a in rows)+'</div>'
 def _steps():return '<ol class="seo-steps">'+''.join('<li><strong>'+esc(a)+'.</strong> '+esc(b)+'</li>' for a,b in STEPS)+'</ol>'
 
-def format_depth(family,slug,name,options,check,use):
+def format_depth(family,slug,name,options,check,use,has_guide=False):
  notes=FAMILY_NOTES[family];dims,first,second=FORMAT_NOTES[slug];key=family+'/'+slug;lower=name.lower()
  rows=[('Dimensions',dims),('Structure & options',options),('Material direction',notes['material'].split('. ')[0]+'.'),('Print & artwork',notes['print'].split('. ')[0]+'.'),('Sample check',check),('Quantity planning','Quantity per size and per artwork version, plus any staged deliveries.')]
  table_html='<div class="tablewrap" role="region" aria-label="'+esc(name,quote=True)+' specification checklist" tabindex="0"><table><thead><tr><th scope="col">Specification field</th><th scope="col">What to share for '+esc(lower)+'</th></tr></thead><tbody>'+''.join('<tr><td>'+esc(a)+'</td><td>'+esc(b)+'</td></tr>' for a,b in rows)+'</tbody></table></div>'
  industries=SEO_FORMAT_INDUSTRIES.get(key,[])
  industry_block=('<p>Typical applications include '+esc(use.rstrip('.').lower())+'. These industry pages show how '+esc(lower)+' are coordinated with the rest of a packaging range:</p><div class="related-links">'+''.join(seo_industry_link(s) for s in industries)+'</div>') if industries else '<p>Typical applications include '+esc(use.rstrip('.').lower())+'. Browse the <a href="/industries/">industry pages</a> to see how this format fits a complete packaging range.</p>'
- return ('<section class="section wrap seo-depth"><h2>How to specify '+esc(lower)+'</h2><p>Use this checklist to prepare a brief that can be quoted and sampled on the same basis. Fields you cannot answer yet can be marked as open questions.</p>'+table_html+
-  '<h2>Decisions specific to '+esc(lower)+'</h2><ul><li>'+esc(first)+'</li><li>'+esc(second)+'</li><li>'+esc(notes['material'])+'</li></ul>'
+ # Pages with a buying guide already show a specification table; avoid a second one.
+ opening=('<h2>More decisions for '+esc(lower)+'</h2><p>The buying guide above covers the main specification fields. These points complete the brief.</p><ul><li>'+esc(dims)+'</li>') if has_guide else ('<h2>How to specify '+esc(lower)+'</h2><p>Use this checklist to prepare a brief that can be quoted and sampled on the same basis. Fields you cannot answer yet can be marked as open questions.</p>'+table_html+'<h2>Decisions specific to '+esc(lower)+'</h2><ul>')
+ return ('<section class="section wrap seo-depth">'+opening+
+  '<li>'+esc(first)+'</li><li>'+esc(second)+'</li><li>'+esc(notes['material'])+'</li></ul>'
   '<h2>Artwork and print preparation</h2><p>'+esc(notes['print'])+' Keep a version list so each approved file can be matched to its quantity.</p>'
   '<h2>Common specification gaps</h2><ul>'+''.join('<li>'+esc(g)+'</li>' for g in notes['gaps'])+'</ul>'
   '<h2>Where '+esc(lower)+' are used</h2>'+industry_block+

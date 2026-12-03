@@ -114,3 +114,6 @@ if(catalogSearch){
  if(formatFilter){const chips=document.createElement('div');chips.className='catalog-popular';chips.setAttribute('aria-label','Quick structure filters');for(const [value,label] of [['','All structures'],['mailer','Corrugated mailers'],['rigid','Rigid gift boxes'],['carton','Folding cartons'],['stand-up','Stand-up pouches'],['paper-bag','Paper bags']]){if(value&&![...formatFilter.options].some(o=>o.value===value))continue;const b=document.createElement('button');b.type='button';b.dataset.structureChip=value;b.textContent=label;b.onclick=()=>{formatFilter.value=value;showResults()};chips.append(b)}filters.before(chips);updateChips()}
  window.addEventListener('popstate',()=>{restore();showResults()});restore();if(location.search)showResults();
 }
+
+// Mobile: reveal the floating WhatsApp button after the hero, so it does not cover the opening imagery.
+(()=>{const w=globalThis.window;if(!w?.addEventListener||!document.body)return;const reveal=()=>{if(w.scrollY>Math.min(480,w.innerHeight*.6)){document.body.classList.add('wa-ready');w.removeEventListener('scroll',reveal)}};w.addEventListener('scroll',reveal,{passive:true});reveal()})();

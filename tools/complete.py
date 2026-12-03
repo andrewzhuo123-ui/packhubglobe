@@ -67,7 +67,7 @@ for c in CATEGORIES:
   body+='<section class="section wrap product-details"><div><h2>Make it your own.</h2><p>Review these details with your product and artwork.</p>'+specs([('Structure & options',options),('Sample check',check),('For your quotation','Approximate dimensions or fill weight, quantity per size and design, artwork status and delivery country.')])+'</div><aside class="help-note"><h3>Not sure where to start?</h3><p>Send a product photo or reference with your enquiry. We’ll help you define the next step.</p><a class="textlink" href="/guides/packaging-sample-types/">Understand sample options</a><a class="textlink" href="/guides/packaging-print-proof/">Review print proofs</a><p class="smallnote">Catalog references start at 500 pieces. Confirm the final features, performance requirements and quantity split in the written quotation.</p></aside></section>'
   body+='<section class="section wrap"><h2>Compare product references.</h2><p>Browse images and specification starting points for this packaging direction.</p><a class="textlink" href="'+format_collection(slug,family)+'">Browse related product references ↗</a></section>'
   if buying_guide:body+=buying_guide['body']
-  body+=format_depth(family,slug,name,options,check,use)
+  body+=format_depth(family,slug,name,options,check,use,bool(buying_guide))
   other=[family+'/'+r[0] for r in items if r[0]!=slug][:3]
   body+='<section class="section softbg"><div class="wrap"><h2>Other formats to explore.</h2>'+related(other)+'</div></section>'+cta()
   write(path,title+' | PackHubGlobe',desc,body,[{'@type':'Service','name':title,'description':desc,'serviceType':'Packaging specification and custom printing'}])
